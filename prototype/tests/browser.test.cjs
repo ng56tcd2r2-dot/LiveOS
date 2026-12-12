@@ -70,23 +70,23 @@ async function main(){
         client=cdp(targets.webSocketDebuggerUrl);await client.ready;
         const send=(method,params)=>client.send(method,params);
         const errors=[];
-        let confirmImport=false,confirmations=0;
+        let chooser=null;
         client.on("Runtime.exceptionThrown",p=>errors.push(p.exceptionDetails?.exception?.description||p.exceptionDetails?.text||"Uncaught error"));
         client.on("Page.javascriptDialogOpening",p=>{
-            const accept=confirmImport&&p.type==="confirm"&&p.message.startsWith("Replace current local data?");
-            if(accept)confirmations++;else errors.push("Unexpected dialog: "+p.message);
-            send("Page.handleJavaScriptDialog",{accept}).catch(e=>errors.push(e.message));
+            errors.push("Unexpected dialog: "+p.message);
+            send("Page.handleJavaScriptDialog",{accept:false}).catch(e=>errors.push(e.message));
         });
+        client.on("Page.fileChooserOpened",p=>{chooser=p;});
         await send("Runtime.enable");await send("Page.enable");await send("DOM.enable");await send("Network.enable");
         await send("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
         await send("Emulation.setDeviceMetricsOverride",{width:1280,height:800,deviceScaleFactor:1,mobile:false});
-        async function js(expression){
-            const r=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});
+        async function js(expression,userGesture=false){
+            const r=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true,userGesture});
             if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);
             return r.result.value;
         }
         const q=selector=>"document.querySelector("+JSON.stringify(selector)+")";
-        const click=selector=>js(q(selector)+".click()");
+        const click=selector=>js(q(selector)+".click()",true);
         const wait=(expression,label)=>until(()=>js(expression),label);
         const ready=()=>wait("!!window.LiveOSState && !!document.querySelector('[data-session-id=study]')","app ready");
         const check=async(name,fn)=>{await fn();console.log("PASS "+name);};
@@ -154,19 +154,33 @@ async function main(){
             await click("[data-close-history]");
         });
         async function chooseFile(filename){
-            const doc=await send("DOM.getDocument");
-            const node=await send("DOM.querySelector",{nodeId:doc.root.nodeId,selector:"[data-import-file]"});
-            assert(node.nodeId);
-            await send("DOM.setFileInputFiles",{nodeId:node.nodeId,files:[filename]});
+            chooser=null;
+            await send("Page.setInterceptFileChooserDialog",{enabled:true});
+            await click("[data-import-data]");
+            const event=await until(()=>chooser,"backup file chooser opened");
+            assert(event.backendNodeId,"file chooser must identify input");
+            await send("DOM.setFileInputFiles",{backendNodeId:event.backendNodeId,files:[filename]});
+            await send("Page.setInterceptFileChooserDialog",{enabled:false});
+        }
+        async function importPrompt(){
+            const result=await until(async()=>{
+                const status=await js("({open:document.querySelector('[data-import-confirm]').open,feedback:document.querySelector('[data-history-feedback]').textContent})");
+                return status.open||status.feedback.startsWith("Import failed")?status:null;
+            },"backup validation and confirmation");
+            assert(result.open,result.feedback);
         }
         await check("valid JSON restore and confirmation",async()=>{
             await note("discarded after restore");
             await click("[data-open-history]");
-            confirmImport=true;
             await chooseFile(file);
+            await importPrompt();
+            await click("[data-cancel-import]");
+            assert(await js("state.quickLogs.some(x=>x.payload.note==='discarded after restore')"));
+            await chooseFile(file);
+            await importPrompt();
+            await click("[data-confirm-import]");
             await wait("!!window.state && !state.quickLogs.some(x=>x.payload.note==='discarded after restore')","restored backup");
-            await ready();confirmImport=false;
-            assert.equal(confirmations,1);
+            await ready();
             assert.equal(await js("state.metrics.water.current"),250);
         });
         await check("malformed JSON rejected without replacement",async()=>{

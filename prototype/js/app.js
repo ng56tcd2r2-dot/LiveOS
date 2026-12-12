@@ -20,6 +20,8 @@
     const exportDataButton = document.querySelector("[data-export-data]");
     const importDataButton = document.querySelector("[data-import-data]");
     const importFile = document.querySelector("[data-import-file]");
+    const importConfirm = document.querySelector("[data-import-confirm]");
+    let pendingBackup = null;
     const historyFeedback = document.querySelector("[data-history-feedback]");
     const focusableSelector = "button, [href], input, textarea, select, [tabindex]:not([tabindex='-1'])";
     let historyPreviousFocus = null;
@@ -377,16 +379,33 @@
             const message = older
                 ? "Replace current local data? This older backup restores todos, quick logs, session history and the simulated environment; its active session, daily metrics and todo completion will reset."
                 : "Replace current local data with this backup? Export your current data first if you need to keep it.";
-            if (!window.confirm(message)) {
-                historyFeedback.textContent = "Import cancelled; existing data unchanged.";
-                return;
-            }
-            window.LiveOSStorage.restoreBackup(raw);
-            window.location.reload();
+            pendingBackup = raw;
+            importConfirm.querySelector("[data-import-confirm-message]").textContent = message;
+            historyFeedback.textContent = "Backup validated. Confirm replacement to continue.";
+            importConfirm.showModal();
         } catch (error) {
             historyFeedback.textContent = "Import failed: " + error.message;
         } finally {
             importFile.value = "";
+        }
+    });
+
+    importConfirm.querySelector("[data-cancel-import]").addEventListener("click",()=>importConfirm.close("cancel"));
+    importConfirm.addEventListener("cancel",event=>{event.preventDefault();importConfirm.close("cancel");});
+    importConfirm.addEventListener("close",()=>{
+        pendingBackup = null;
+        if (importConfirm.returnValue === "cancel") historyFeedback.textContent = "Import cancelled; existing data unchanged.";
+        importDataButton.focus();
+    });
+    importConfirm.querySelector("[data-confirm-import]").addEventListener("click",()=>{
+        if (!pendingBackup) return;
+        try {
+            window.LiveOSStorage.restoreBackup(pendingBackup);
+            importConfirm.close("saved");
+            window.location.reload();
+        } catch (error) {
+            importConfirm.close("error");
+            historyFeedback.textContent = "Import failed: " + error.message;
         }
     });
 
@@ -488,7 +507,7 @@
     });
 
     document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") {
+        if (event.key !== "Escape" || importConfirm.open) {
             return;
         }
 

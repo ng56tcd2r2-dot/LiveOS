@@ -201,3 +201,7 @@ The drawer needed a discoverable entry point, and the Home surface should feel a
 - Use a stable hidden backup file input for repeated imports and reliable browser file selection.
 - Update elapsed time without replacing the focused Exit Session button every second.
 - Add a dependency-free Chromium DevTools acceptance suite for desktop/mobile, state selection, controls, persistence, actual JSON download/restore, invalid backup and offline launch. Execution results must be reported separately.
+
+### Browser-driven import correction
+
+The first real Chromium run passed 40 data/logic checks and six browser checks, then timed out at backup restore. Replace native JavaScript confirmation with an accessible in-app confirmation dialog and test the actual file-chooser entry point, cancellation and replacement. No claim of a passing browser run until the rerun completes.
