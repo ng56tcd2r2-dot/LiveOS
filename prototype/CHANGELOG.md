@@ -172,3 +172,11 @@ LiveOS should behave like a local operating surface, not only a browser file. PW
 ### Why
 
 The drawer needed a discoverable entry point, and the Home surface should feel alive as a daily operating interface rather than showing a frozen prototype timestamp.
+
+## Sprint 7.1: Validated Local Backup Restore
+
+- Replace the Import placeholder with a local JSON file picker, full validation, explicit replacement confirmation and save-before-reload.
+- Accept the earlier unversioned Sprint 7 exports and version 1 exports; include focus and no-Instagram minutes in new exports. Missing legacy metrics restore as zero.
+- Older backups explicitly reset daily metrics, active sessions, quick logs and todo completion while restoring todos and session history. Future dates and invalid backups are rejected before storage changes.
+- Fix daily reset so saved todo completion flags are also cleared.
+- No external services or dependencies. Browser acceptance remains required.

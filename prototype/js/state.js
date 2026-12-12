@@ -548,11 +548,14 @@
 
     function getExportData() {
         return {
+            version: 1,
             date: window.LiveOSStorage.getTodayKey(),
             exportedAt: new Date().toISOString(),
             activeSession: state.activeSession || null,
             water: state.metrics.water.current,
             caffeine: state.metrics.caffeine.current,
+            noInstagramMinutes: state.metrics.noInstagramMinutes.current,
+            focusMinutes: state.metrics.focusMinutes.current,
             todos: state.todos,
             quickLogs: state.quickLogs,
             sessionHistory: state.sessionHistory
