@@ -1,4 +1,4 @@
-const CACHE_VERSION = "liveos-pwa-v6";
+const CACHE_VERSION = "liveos-pwa-v7";
 const APP_SHELL = [
     "./",
     "./index.html",
@@ -44,6 +44,6 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
         caches.match(event.request)
             .then((cachedResponse) => cachedResponse || fetch(event.request))
-            .catch(() => caches.match("./index.html"))
+            .catch(() => event.request.mode === "navigate" ? caches.match("./index.html") : Response.error())
     );
 });

@@ -51,19 +51,19 @@
                 { id: "supplement", label: "Supplement", icon: "💊", kind: "supplement", ariaLabel: "Log supplement" }
             ],
             metrics: {
-                water: { current: 1200, target: 2500, increment: 250, unit: "ml" },
+                water: { current: 0, target: 2500, increment: 250, unit: "ml" },
                 caffeine: { current: 0, target: 3, increment: 1, unit: "serving" },
-                steps: { current: 8200, target: 12000, unit: "" },
-                focusMinutes: { current: 270, target: 360, increment: 25, unit: "min" },
-                noInstagramMinutes: { current: 495, target: 600, unit: "min" },
-                workoutMinutes: { current: 35, target: 60, increment: 10, unit: "min" },
-                entertainmentMinutes: { current: 45, target: 90, increment: 15, unit: "min" },
+                steps: { current: 0, target: 12000, unit: "" },
+                focusMinutes: { current: 0, target: 360, increment: 25, unit: "min" },
+                noInstagramMinutes: { current: 0, target: 600, unit: "min" },
+                workoutMinutes: { current: 0, target: 60, increment: 10, unit: "min" },
+                entertainmentMinutes: { current: 0, target: 90, increment: 15, unit: "min" },
                 moodChecks: { current: 0, target: 1, increment: 1, unit: "" },
                 memories: { current: 0, target: 1, increment: 1, unit: "" },
-                windDownMinutes: { current: 20, target: 60, increment: 10, unit: "min" },
+                windDownMinutes: { current: 0, target: 60, increment: 10, unit: "min" },
                 sleepiness: { current: 0, target: 1, increment: 1, unit: "" },
                 magnesium: { current: 0, target: 1, increment: 1, unit: "" },
-                clarity: { current: 35, target: 100, increment: 10, unit: "%" },
+                clarity: { current: 0, target: 100, increment: 10, unit: "%" },
                 brainDump: { current: 0, target: 1, increment: 1, unit: "" },
                 todoReview: { current: 0, target: 1, unit: "" }
             },
@@ -154,6 +154,10 @@
         baseState.metrics.focusMinutes.current = Number.isFinite(savedState.focusMinutes)
             ? savedState.focusMinutes
             : baseState.metrics.focusMinutes.current;
+        for (const key of Object.keys(window.LiveOSStorage.extraMetricValues(baseState))) {
+            const value = savedState.metricValues?.[key];
+            if (Number.isFinite(value) && value >= 0) baseState.metrics[key].current = value;
+        }
         baseState.completedTodos = Array.isArray(savedState.completedTodos) ? savedState.completedTodos : [];
         baseState.todos = hydrateTodos(baseState.todos, savedState.todos, baseState.completedTodos);
         baseState.quickLogs = Array.isArray(savedState.quickLogs) ? savedState.quickLogs : [];
@@ -166,8 +170,11 @@
     const state = createState();
     const subscribers = new Set();
 
+    const copy = value => JSON.parse(JSON.stringify(value));
     syncActiveSessionProgress();
-    window.LiveOSStorage.saveState(state);
+    let lastCommitted = copy(state);
+    // Do not rewrite a corrupt snapshot; display a warning and require explicit recovery.
+    if (state.lastUpdatedDate === window.LiveOSStorage.getTodayKey()) window.LiveOSStorage.saveState(state);
 
     function createId(prefix) {
         if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -177,11 +184,27 @@
         return `${prefix}-${Date.now()}-${Math.round(Math.random() * 100000)}`;
     }
 
+    function publish() {
+        subscribers.forEach(subscriber => subscriber(state));
+    }
+
     function emit() {
         syncActiveSessionProgress();
         state.lastUpdatedDate = window.LiveOSStorage.getTodayKey();
-        window.LiveOSStorage.saveState(state);
-        subscribers.forEach((subscriber) => subscriber(state));
+        if (!window.LiveOSStorage.saveState(state)) {
+            Object.assign(state, copy(lastCommitted));
+            publish();
+            return false;
+        }
+        lastCommitted = copy(state);
+        publish();
+        return true;
+    }
+
+    function ensureDay() {
+        if (state.lastUpdatedDate === window.LiveOSStorage.getTodayKey()) return true;
+        const metrics = Object.fromEntries(Object.entries(state.metrics).map(([key, metric])=>[key,{...metric,current:0}]));
+        return commitControl({metrics,completedTodos:[],todos:state.todos.map(todo=>({...todo,completed:false}))});
     }
 
     function subscribe(subscriber) {
@@ -297,11 +320,13 @@
         if (!window.LiveOSStorage.saveState(candidate)) return false;
         Object.assign(state, candidate);
         syncActiveSessionProgress();
-        subscribers.forEach(subscriber => subscriber(state));
+        lastCommitted = copy(state);
+        publish();
         return true;
     }
 
     function startSession(sessionId) {
+        if (!ensureDay()) return false;
         if (!state.control) return false;
         if (state.activeSession && state.activeSession.id === sessionId && state.activeSession.status === "active") return true;
         const at = new Date().toISOString();
@@ -320,6 +345,7 @@
     }
 
     function exitSession(review) {
+        if (!ensureDay()) return false;
         if (!state.activeSession || state.activeSession.status !== "active" || !state.control) return false;
         const at = new Date().toISOString();
         const entry = window.LiveOSSessions.createHistoryEntry(state.activeSession,at);
@@ -334,16 +360,19 @@
     }
 
     function setVirtualDevice(device,value) {
+        if (!ensureDay()) return false;
         if (!state.control) return false;
         return commitControl({control:window.LiveOSControl.manual(state.control,device,value)});
     }
 
     function reapplyScene() {
+        if (!ensureDay()) return false;
         if (!state.control || state.control.activeId === null) return false;
         return commitControl({control:window.LiveOSControl.applyScene(state.control,state.control.activeId)});
     }
 
     function leaveLifeState() {
+        if (!ensureDay()) return false;
         if (!state.control || state.activeSession) return false;
         return commitControl({control:window.LiveOSControl.transition(state.control,null)});
     }
@@ -363,16 +392,17 @@
                 date: window.LiveOSStorage.getTodayKey()
             },
             ...state.quickLogs
-        ].slice(0, 30);
+        ];
     }
 
     function incrementMetric(source, amount) {
         const metric = getMetric(source);
         const increment = Number.isFinite(amount) ? amount : metric.increment || 1;
-        metric.current = Math.min(metric.current + increment, metric.target);
+        metric.current = source === "clarity" ? Math.min(metric.current + increment, 100) : metric.current + increment;
     }
 
     function handleQuickAction(actionId) {
+        if (!ensureDay()) return "Not saved: daily reset failed";
         const action = getAvailableQuickActions().find((item) => item.id === actionId);
 
         if (!action) {
@@ -448,11 +478,11 @@
         }
 
         addQuickLog(action, message, payload);
-        emit();
-        return message;
+        return emit() ? message : "Not saved: storage unavailable";
     }
 
     function addTodo(label) {
+        if (!ensureDay()) return null;
         const trimmedLabel = String(label || "").trim();
 
         if (!trimmedLabel) {
@@ -476,11 +506,11 @@
             `Todo created: ${trimmedLabel}`,
             { todoId: todo.id, todo: trimmedLabel, placeholder: false }
         );
-        emit();
-        return todo;
+        return emit() ? todo : null;
     }
 
     function editTodo(todoId, label) {
+        if (!ensureDay()) return false;
         const todo = state.todos.find((item) => item.id === todoId);
         const trimmedLabel = String(label || "").trim();
 
@@ -490,11 +520,11 @@
 
         todo.label = trimmedLabel;
         todo.updatedAt = new Date().toISOString();
-        emit();
-        return true;
+        return emit();
     }
 
     function deleteTodo(todoId) {
+        if (!ensureDay()) return false;
         const originalLength = state.todos.length;
         state.todos = state.todos.filter((todo) => todo.id !== todoId);
 
@@ -502,11 +532,11 @@
             return false;
         }
 
-        emit();
-        return true;
+        return emit();
     }
 
     function saveQuickNote(note) {
+        if (!ensureDay()) return "Not saved: daily reset failed";
         const trimmedNote = String(note || "").trim();
 
         if (!trimmedNote) {
@@ -518,11 +548,11 @@
             "Quick note saved",
             { note: trimmedNote, placeholder: false }
         );
-        emit();
-        return "Quick note saved";
+        return emit() ? "Quick note saved" : "Not saved: storage unavailable";
     }
 
     function toggleTodo(todoId) {
+        if (!ensureDay()) return false;
         const todo = state.todos.find((item) => item.id === todoId);
 
         if (!todo) {
@@ -530,7 +560,7 @@
         }
 
         todo.completed = !todo.completed;
-        emit();
+        return emit();
     }
 
     function getRecentQuickNotes(limit) {
@@ -565,17 +595,15 @@
     }
 
     function refreshClock() {
-        state.dailyReport = {
-            ...state.dailyReport,
-            ...getLocalDateTime()
-        };
-        emit();
+        const ready = ensureDay();
+        state.dailyReport = {...state.dailyReport,...getLocalDateTime()};
+        return ready;
     }
 
     function getExportData() {
         return {
             version: 1,
-            date: window.LiveOSStorage.getTodayKey(),
+            date: state.lastUpdatedDate,
             exportedAt: new Date().toISOString(),
             activeSession: state.activeSession || null,
             control: state.control || state.controlBackup,
@@ -583,6 +611,7 @@
             caffeine: state.metrics.caffeine.current,
             noInstagramMinutes: state.metrics.noInstagramMinutes.current,
             focusMinutes: state.metrics.focusMinutes.current,
+            metricValues: window.LiveOSStorage.extraMetricValues(state),
             todos: state.todos,
             quickLogs: state.quickLogs,
             sessionHistory: state.sessionHistory
@@ -590,7 +619,7 @@
     }
 
     function clearAllData() {
-        window.LiveOSStorage.clearAllData();
+        return window.LiveOSStorage.clearAllData();
     }
 
     window.state = state;

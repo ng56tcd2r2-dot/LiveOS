@@ -1,5 +1,10 @@
 (function () {
     const STORAGE_KEY = "liveos.prototype.state.v1";
+    const EXTRA_METRICS = ["steps","workoutMinutes","entertainmentMinutes","moodChecks","memories","windDownMinutes","sleepiness","magnesium","clarity","brainDump"];
+    let storageLocked = false;
+    function extraMetricValues(state) {
+        return Object.fromEntries(EXTRA_METRICS.map(key => [key, state.metrics[key].current]));
+    }
 
     function getTodayKey(date) {
         const currentDate = date || new Date();
@@ -13,12 +18,13 @@
     function readSnapshot() {
         try {
             const raw = window.localStorage.getItem(STORAGE_KEY);
-            const parsed = raw ? JSON.parse(raw) : null;
-
-            return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-                ? parsed
-                : null;
+            if (raw === null) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.version !== 1) throw Error("Unsupported local snapshot");
+            return parsed;
         } catch (error) {
+            // Never overwrite unreadable or newer-format data with a fresh state.
+            storageLocked = true;
             return null;
         }
     }
@@ -45,20 +51,22 @@
             quickLogs: state.quickLogs,
             sessionHistory: state.sessionHistory,
             noInstagramMinutes: state.metrics.noInstagramMinutes.current,
-            focusMinutes: state.metrics.focusMinutes.current
+            focusMinutes: state.metrics.focusMinutes.current,
+            metricValues: extraMetricValues(state)
         };
     }
 
-    function resetDailySnapshot(snapshot) {
+    function resetDailySnapshot(snapshot, keepActive = false) {
         return {
             ...snapshot,
             lastUpdatedDate: getTodayKey(),
-            activeSession: null,
+            activeSession: keepActive ? snapshot.activeSession || null : null,
             water: 0,
             caffeine: 0,
             completedTodos: [],
             todos: Array.isArray(snapshot.todos) ? snapshot.todos.map((todo) => ({ ...todo, completed: false })) : snapshot.todos,
-            quickLogs: [],
+            quickLogs: Array.isArray(snapshot.quickLogs) ? snapshot.quickLogs : [],
+            metricValues: Object.fromEntries(EXTRA_METRICS.map(key => [key,0])),
             noInstagramMinutes: 0,
             focusMinutes: 0,
             sessionHistory: Array.isArray(snapshot.sessionHistory) ? snapshot.sessionHistory : []
@@ -73,16 +81,16 @@
         }
 
         if (snapshot.lastUpdatedDate !== getTodayKey()) {
-            const resetSnapshot = resetDailySnapshot(snapshot);
-            writeSnapshot(resetSnapshot);
-            return resetSnapshot;
+            // Loading a new day must not end a real session or erase capture history.
+            const resetSnapshot = resetDailySnapshot(snapshot, true);
+            return writeSnapshot(resetSnapshot) ? resetSnapshot : snapshot;
         }
 
         return snapshot;
     }
 
     function saveState(state) {
-        return writeSnapshot(createSnapshot(state));
+        return !storageLocked && writeSnapshot(createSnapshot(state));
     }
 
     // Validate the whole export before touching the existing local snapshot.
@@ -186,9 +194,14 @@
         }
         const control = raw.control === undefined ? window.LiveOSControl.initial(activeSession ? activeSession.id : null) : window.LiveOSControl.hydrate(raw.control);
         if (activeSession && control.activeId !== activeSession.id) fail("active session and life state disagree");
+        const metricValues = Object.fromEntries(EXTRA_METRICS.map(key => [key,0]));
+        if (raw.metricValues !== undefined) {
+            if (!record(raw.metricValues) || Object.keys(raw.metricValues).some(key=>!EXTRA_METRICS.includes(key))) fail("unsupported metric values");
+            for (const key of EXTRA_METRICS) if (raw.metricValues[key] !== undefined) metricValues[key] = number(raw.metricValues[key], "metric " + key);
+        }
         const older = backupDate !== getTodayKey();
         const snapshot = {
-            version: 1, lastUpdatedDate: backupDate, activeSession, control,
+            version: 1, lastUpdatedDate: backupDate, activeSession, control, metricValues,
             water: number(raw.water, "water"), caffeine: number(raw.caffeine, "caffeine"),
             todos, completedTodos: todos.filter((t) => t.completed).map((t) => t.id),
             quickLogs, sessionHistory,
@@ -203,19 +216,21 @@
         const { snapshot, older } = validateBackup(raw);
         const next = older ? resetDailySnapshot(snapshot) : snapshot;
         if (!writeSnapshot(next)) throw new Error("Could not save backup; existing data was not replaced.");
+        storageLocked = false;
         return true;
     }
 
     function resetToday() {
-        const snapshot = readSnapshot() || {};
-        const resetSnapshot = resetDailySnapshot(snapshot);
-        writeSnapshot(resetSnapshot);
-        return resetSnapshot;
+        const snapshot = readSnapshot();
+        if (!snapshot || storageLocked) return null;
+        const resetSnapshot = resetDailySnapshot(snapshot, true);
+        return writeSnapshot(resetSnapshot) ? resetSnapshot : null;
     }
 
     function clearAllData() {
         try {
             window.localStorage.removeItem(STORAGE_KEY);
+            storageLocked = false;
             return true;
         } catch (error) {
             return false;
@@ -229,6 +244,8 @@
         clearAllData,
         getTodayKey,
         validateBackup,
-        restoreBackup
+        restoreBackup,
+        extraMetricValues,
+        isLocked: () => storageLocked
     };
 })();

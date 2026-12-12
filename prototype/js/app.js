@@ -224,7 +224,9 @@
     }
 
     function updateClock() {
-        window.LiveOSState.refreshClock();
+        const ready = window.LiveOSState.refreshClock();
+        window.LiveOSRender.renderClock(window.state);
+        if (!ready || window.LiveOSStorage.isLocked()) showFeedback("Storage unavailable; restore a valid backup or check browser storage.");
     }
 
     function scheduleClock() {
@@ -310,7 +312,7 @@
         const todo = window.LiveOSState.addTodo(todoInput.value);
 
         if (!todo) {
-            showFeedback("Todo is empty");
+            showFeedback(todoInput.value.trim() ? "Todo not saved" : "Todo is empty");
             return;
         }
 
@@ -326,7 +328,7 @@
         event.preventDefault();
         const message = window.LiveOSState.saveQuickNote(noteInput.value);
 
-        if (message === "Quick note is empty") {
+        if (message !== "Quick note saved") {
             showFeedback(message);
             return;
         }
@@ -367,11 +369,11 @@
             const file = picker.files[0];
             if (!file) return;
             try {
-                if (file.size > 5 * 1024 * 1024) throw new Error("Backup exceeds the 5 MiB limit.");
+                if (file.size > 10 * 1024 * 1024) throw new Error("Backup exceeds the 10 MiB limit.");
                 const raw = JSON.parse(await file.text());
                 const { older } = window.LiveOSStorage.validateBackup(raw);
                 const message = older
-                    ? "Replace current local data? This older backup restores todos and session history; its active session, daily metrics, completed todos and quick logs will reset."
+                    ? "Replace current local data? This older backup restores todos, quick logs, session history and the simulated environment; its active session, daily metrics and todo completion will reset."
                     : "Replace current local data with this backup? Export your current data first if you need to keep it.";
                 if (!window.confirm(message)) {
                     historyFeedback.textContent = "Import cancelled; existing data unchanged.";
@@ -436,7 +438,7 @@
             return;
         }
 
-        window.LiveOSState.toggleTodo(checkbox.dataset.todoId);
+        if (!window.LiveOSState.toggleTodo(checkbox.dataset.todoId)) { window.LiveOSRender.render(window.state); showFeedback("Todo change not saved"); }
     });
 
     elements.todos.addEventListener("click", (event) => {
@@ -452,8 +454,7 @@
             return;
         }
 
-        window.LiveOSState.deleteTodo(button.dataset.deleteTodo);
-        showFeedback("Todo deleted");
+        showFeedback(window.LiveOSState.deleteTodo(button.dataset.deleteTodo) ? "Todo deleted" : "Todo not deleted");
     });
 
     elements.sessionBanner.addEventListener("click", (event) => {
@@ -510,7 +511,7 @@
 
     resetLocalData.addEventListener("click", () => {
         if (!window.confirm("Delete all LiveOS local data? Export a backup first if needed.")) return;
-        window.LiveOSState.clearAllData();
+        if (!window.LiveOSState.clearAllData()) { showFeedback("Reset failed; data unchanged"); return; }
         window.location.reload();
     });
 
@@ -579,10 +580,9 @@
         window.LiveOSRender.renderSessionBanner(window.state);
     }, 1000);
 
-    window.addEventListener("pagehide", () => {
-        window.clearInterval(elapsedTimer);
-        window.clearTimeout(clockTimeout);
-        window.clearInterval(clockInterval);
+    window.addEventListener("pageshow", scheduleClock);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) scheduleClock();
     });
 
     registerServiceWorker();

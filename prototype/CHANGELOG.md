@@ -187,3 +187,11 @@ The drawer needed a discoverable entry point, and the Home surface should feel a
 - Add Environment dialog with simulated lighting, climate, temperature and audio, manual overrides, scene reapply, separate transition/action history (latest 100 each), and explicit simulation labeling. No device commands, API, paid services or network calls added. The controls are illustrative presets, not recommendations for real appliances.
 - Save before publishing state changes. Reject invalid control backups and preserve corrupt saved control data for recovery. Legacy backups establish a baseline without replaying actions. Import and reload do not execute actions.
 - Scope service worker cleanup to LiveOS caches. Require browser verification before release. Real device integration and hardware remain out of scope.
+
+## Daily-use hardening
+
+- Fresh installs use zero recorded metric values, rather than example intake and activity. Existing saved values are preserved. Goals are not caps on measured counts.
+- Save every tracked daily metric; older backups default newly persisted fields to zero. Keep quick-log and note history across day changes, not just the previous 30 records. Display dates in History. No unlimited storage promise: a browser quota failure rejects new changes and retains the previous data.
+- Midnight rollover resets daily metrics and todo completion but preserves ongoing sessions and virtual environment. Importing an older backup still does not restart a past session. Quick-log history survives both. No scene execution on reload/import.
+- Ordinary data writes now restore the last committed state on storage failure. Corrupt/unrecognized local snapshots are not automatically overwritten. An explicit valid restore or confirmed reset is required.
+- Clock-only refresh no longer rewrites storage or rebuilds the whole interface. Service worker offline fallback applies to navigation only. No paid services.

@@ -118,6 +118,10 @@
         elements.sessionSubtitle.textContent = session && session.status === "active"
             ? session.description
             : "Choose a state to begin.";
+        renderClock(currentState);
+    }
+
+    function renderClock(currentState) {
         elements.reportTime.textContent = currentState.dailyReport.time;
         elements.reportTime.setAttribute("datetime", currentState.dailyReport.timeValue);
         elements.reportDate.textContent = currentState.dailyReport.dateLabel;
@@ -298,7 +302,7 @@
                         <h4>${escapeHTML(formatLogType(log.type))}</h4>
                         <p>${escapeHTML(getQuickLogValue(log))}</p>
                     </div>
-                    <time datetime="${escapeHTML(log.createdAt || "")}">${escapeHTML(formatTime(log.createdAt))}</time>
+                    <time datetime="${escapeHTML(log.createdAt || "")}">${escapeHTML(formatDate(log.createdAt))} · ${escapeHTML(formatTime(log.createdAt))}</time>
                 </article>`
             ))
             .join("");
@@ -319,7 +323,7 @@
                         <h4>Quick Note</h4>
                         <p>${escapeHTML(note.payload.note)}</p>
                     </div>
-                    <time datetime="${escapeHTML(note.createdAt || "")}">${escapeHTML(formatTime(note.createdAt))}</time>
+                    <time datetime="${escapeHTML(note.createdAt || "")}">${escapeHTML(formatDate(note.createdAt))} · ${escapeHTML(formatTime(note.createdAt))}</time>
                 </article>`
             ))
             .join("");
@@ -372,6 +376,7 @@
         elements,
         render,
         renderSessionBanner,
+        renderClock,
         renderHistoryDrawer,
         showFeedback
     };

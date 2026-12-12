@@ -16,3 +16,5 @@ Run from the repository root: `python -m http.server 8000 --bind 127.0.0.1`, the
 
 ## Deferred
 Real Home Assistant integration needs an actual local server, compatible device inventory and physical tests. No paid API, cloud, credit purchase or hardware procurement is authorized. This is a local software MVP, not a hardware-ready or production-certified release.
+
+Additional daily-use test: `node prototype/tests/daily.test.cjs`. History is retained across daily rollover; export periodically. Browser storage is local to a single origin and browser profile, not a cloud backup. If the storage quota is reached, export and preserve your records before taking any destructive action. Several original health/photo quick actions remain explicitly marked placeholders; no device/sensor measurements are inferred.
