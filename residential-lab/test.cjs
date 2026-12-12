@@ -22,4 +22,5 @@ check("physical manual offline",D(D(a(390),{type:"network"}),{type:"manual",room
 check("pause blocks outputs",A(D(a(390),{type:"pause"}),425).actions===0);
 let off=A(D(a(390),{type:"network"}),425);check("reconnect no replay",A(D(off,{type:"network"}),426).actions===off.actions);
 let bad=false;try{D(L.init(),{type:"manual",room:"living",value:999})}catch{bad=true}check("invalid value rejected",bad);
+check("weekend does not replay arrival",a(1080,true).people.A.mode==="relax");
 console.log(n+" checks passed");

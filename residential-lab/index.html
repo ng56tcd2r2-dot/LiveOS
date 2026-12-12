@@ -29,7 +29,7 @@ case "dish":if(s.online&&!s.paused)global(s,"dish","running","本人已確認餐
 case "branch":if(s.weekend){move(s,p,"living");mode(s,p,"relax");global(s,"tv",true,"本人選擇假日觀影");}else{move(s,p,"outside");mode(s,p,"away");}break;
 case "clean":if(s.away&&vacant(s))global(s,"robot","cleaning","空屋與排程確認");else log(s,"hold","清潔略過：有人或未知");break;
 case "cleanDone":if(s.robot==="cleaning"){s.robot="docked";log(s,"event","模擬掃地機完成回充");}if(s.dish==="running"){s.dish="done";log(s,"event","模擬洗碗機完成");}break;
-case "return":move(s,p,"entry");mode(s,p,"home");move(s,p,"living");break;
+case "return":if(s.people[p].room==="outside"){move(s,p,"entry");mode(s,p,"home");move(s,p,"living");}else log(s,"event","已在家，無需重啟返家情境");break;
 case "study":mode(s,p,"study");break;
 case "movie":if(s.multi){move(s,"B","living");mode(s,"B","relax");global(s,"tv",true,"B 選擇觀影");}break;
 case "sleep":mode(s,p,"sleep");break;
