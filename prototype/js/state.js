@@ -1,0 +1,591 @@
+(function () {
+    function getLocalDateTime(now) {
+        const current = now || new Date();
+        const hours = String(current.getHours()).padStart(2, "0");
+        const minutes = String(current.getMinutes()).padStart(2, "0");
+
+        return {
+            time: `${hours}:${minutes}`,
+            timeValue: `${hours}:${minutes}`,
+            dateLabel: new Intl.DateTimeFormat(undefined, {
+                weekday: "short",
+                month: "short",
+                day: "numeric"
+            }).format(current),
+            dateValue: window.LiveOSStorage.getTodayKey(current)
+        };
+    }
+
+    function createBaseState() {
+        const reportDateTime = getLocalDateTime();
+        return {
+            dailyReport: {
+                product: "LiveOS",
+                title: "Daily Report",
+                time: reportDateTime.time,
+                timeValue: reportDateTime.timeValue,
+                dateLabel: reportDateTime.dateLabel,
+                dateValue: reportDateTime.dateValue
+            },
+            modules: {
+                quickLog: { eyebrow: "Capture", title: "Quick Log" },
+                stageBars: { eyebrow: "Progress", title: "Session Progress" },
+                today: { eyebrow: "Action", title: "Today" },
+                stageMenu: { eyebrow: "State", title: "Session Menu" }
+            },
+            activeSession: null,
+            globalProgress: [
+                { id: "water", label: "Water", source: "water", unit: "ml" },
+                { id: "steps", label: "Steps", source: "steps", unit: "" },
+                { id: "no-instagram", label: "No Instagram", source: "noInstagramMinutes", unit: "min" }
+            ],
+            globalQuickActions: [
+                { id: "water", label: "Water", icon: "💧", kind: "water", ariaLabel: "Log water" },
+                { id: "caffeine", label: "Caffeine", icon: "☕", kind: "caffeine", ariaLabel: "Log caffeine" },
+                { id: "mood", label: "Mood", icon: "❤️", kind: "mood", ariaLabel: "Log mood" },
+                { id: "blood-pressure", label: "Blood Pressure", icon: "🩸", kind: "bloodPressure", ariaLabel: "Log blood pressure" },
+                { id: "quick-note", label: "Quick Note", icon: "📝", kind: "note", ariaLabel: "Add a quick note" },
+                { id: "todo", label: "Todo", icon: "✅", kind: "todo", ariaLabel: "Add a todo" },
+                { id: "supplement", label: "Supplement", icon: "💊", kind: "supplement", ariaLabel: "Log supplement" }
+            ],
+            metrics: {
+                water: { current: 1200, target: 2500, increment: 250, unit: "ml" },
+                caffeine: { current: 0, target: 3, increment: 1, unit: "serving" },
+                steps: { current: 8200, target: 12000, unit: "" },
+                focusMinutes: { current: 270, target: 360, increment: 25, unit: "min" },
+                noInstagramMinutes: { current: 495, target: 600, unit: "min" },
+                workoutMinutes: { current: 35, target: 60, increment: 10, unit: "min" },
+                entertainmentMinutes: { current: 45, target: 90, increment: 15, unit: "min" },
+                moodChecks: { current: 0, target: 1, increment: 1, unit: "" },
+                memories: { current: 0, target: 1, increment: 1, unit: "" },
+                windDownMinutes: { current: 20, target: 60, increment: 10, unit: "min" },
+                sleepiness: { current: 0, target: 1, increment: 1, unit: "" },
+                magnesium: { current: 0, target: 1, increment: 1, unit: "" },
+                clarity: { current: 35, target: 100, increment: 10, unit: "%" },
+                brainDump: { current: 0, target: 1, increment: 1, unit: "" },
+                todoReview: { current: 0, target: 1, unit: "" }
+            },
+            todos: [
+                { id: "physics", label: "物理 30 分鐘", sessions: ["study"], completed: false },
+                { id: "calculus", label: "數甲定積分", sessions: ["study"], completed: false },
+                { id: "review-study", label: "Review study state", sessions: ["study"], completed: false },
+                { id: "walk", label: "Zone 2 walk", sessions: ["workout"], completed: false },
+                { id: "mobility", label: "Mobility reset", sessions: ["workout"], completed: false },
+                { id: "protein", label: "Protein after workout", sessions: ["workout"], completed: false },
+                { id: "movie", label: "Choose one film intentionally", sessions: ["entertainment"], completed: false },
+                { id: "music", label: "Listen without scrolling", sessions: ["entertainment"], completed: false },
+                { id: "message-friend", label: "Send one kind message", sessions: ["entertainment"], completed: false },
+                { id: "dim-lights", label: "Dim lights", sessions: ["sleep"], completed: false },
+                { id: "journal", label: "Two-line shutdown journal", sessions: ["sleep"], completed: false },
+                { id: "prepare-bed", label: "Prepare bed", sessions: ["sleep"], completed: false },
+                { id: "liveos", label: "整理 LiveOS", sessions: ["planning"], completed: false },
+                { id: "weekly-plan", label: "Draft weekly priorities", sessions: ["planning"], completed: false },
+                { id: "calendar-review", label: "Review calendar", sessions: ["planning"], completed: false }
+            ],
+            completedTodos: [],
+            quickLogs: [],
+            sessionHistory: [],
+            lastUpdatedDate: window.LiveOSStorage.getTodayKey()
+        };
+    }
+
+    function hydrateSession(savedSession) {
+        if (!savedSession || savedSession.status !== "active") {
+            return null;
+        }
+
+        const session = window.LiveOSSessions.createSession(savedSession.id, savedSession.startTime);
+
+        if (!session) {
+            return null;
+        }
+
+        return {
+            ...session,
+            duration: savedSession.duration || 0,
+            status: "active"
+        };
+    }
+
+    function hydrateTodos(baseTodos, savedTodos, completedTodos) {
+        const hasSavedTodos = Array.isArray(savedTodos);
+        const sourceTodos = hasSavedTodos ? savedTodos : baseTodos;
+        const completed = new Set(Array.isArray(completedTodos) ? completedTodos : []);
+
+        return sourceTodos
+            .filter((todo) => todo && todo.id && todo.label)
+            .map((todo) => ({
+                id: String(todo.id),
+                label: String(todo.label),
+                sessions: Array.isArray(todo.sessions) ? todo.sessions : [],
+                completed: completed.has(todo.id) || todo.completed === true,
+                userCreated: todo.userCreated === true,
+                createdAt: todo.createdAt || null,
+                updatedAt: todo.updatedAt || null
+            }));
+    }
+
+    function createState() {
+        const baseState = createBaseState();
+        const savedState = window.LiveOSStorage.loadState();
+
+        if (!savedState) {
+            return baseState;
+        }
+
+        baseState.activeSession = hydrateSession(savedState.activeSession);
+        baseState.metrics.water.current = Number.isFinite(savedState.water) ? savedState.water : baseState.metrics.water.current;
+        baseState.metrics.caffeine.current = Number.isFinite(savedState.caffeine) ? savedState.caffeine : baseState.metrics.caffeine.current;
+        baseState.metrics.noInstagramMinutes.current = Number.isFinite(savedState.noInstagramMinutes)
+            ? savedState.noInstagramMinutes
+            : baseState.metrics.noInstagramMinutes.current;
+        baseState.metrics.focusMinutes.current = Number.isFinite(savedState.focusMinutes)
+            ? savedState.focusMinutes
+            : baseState.metrics.focusMinutes.current;
+        baseState.completedTodos = Array.isArray(savedState.completedTodos) ? savedState.completedTodos : [];
+        baseState.todos = hydrateTodos(baseState.todos, savedState.todos, baseState.completedTodos);
+        baseState.quickLogs = Array.isArray(savedState.quickLogs) ? savedState.quickLogs : [];
+        baseState.sessionHistory = Array.isArray(savedState.sessionHistory) ? savedState.sessionHistory : [];
+        baseState.lastUpdatedDate = savedState.lastUpdatedDate || window.LiveOSStorage.getTodayKey();
+
+        return baseState;
+    }
+
+    const state = createState();
+    const subscribers = new Set();
+
+    syncActiveSessionProgress();
+    window.LiveOSStorage.saveState(state);
+
+    function createId(prefix) {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return `${prefix}-${window.crypto.randomUUID()}`;
+        }
+
+        return `${prefix}-${Date.now()}-${Math.round(Math.random() * 100000)}`;
+    }
+
+    function emit() {
+        syncActiveSessionProgress();
+        state.lastUpdatedDate = window.LiveOSStorage.getTodayKey();
+        window.LiveOSStorage.saveState(state);
+        subscribers.forEach((subscriber) => subscriber(state));
+    }
+
+    function subscribe(subscriber) {
+        subscribers.add(subscriber);
+        subscriber(state);
+
+        return function unsubscribe() {
+            subscribers.delete(subscriber);
+        };
+    }
+
+    function getMetric(source) {
+        return state.metrics[source] || { current: 0, target: 1, unit: "" };
+    }
+
+    function getActiveSession() {
+        if (!state.activeSession || state.activeSession.status !== "active") {
+            return null;
+        }
+
+        return state.activeSession;
+    }
+
+    function getAvailableQuickActions() {
+        const activeSession = getActiveSession();
+        return activeSession ? activeSession.quickActions : state.globalQuickActions;
+    }
+
+    function getProgressItems() {
+        const activeSession = getActiveSession();
+        const progressItems = activeSession ? activeSession.progress : state.globalProgress;
+
+        return progressItems.map((item) => {
+            const metric = getMetric(item.source);
+
+            return {
+                ...item,
+                current: metric.current,
+                target: metric.target,
+                unit: item.unit || metric.unit
+            };
+        });
+    }
+
+    function getTodayTodos() {
+        const activeSession = getActiveSession();
+
+        if (!activeSession) {
+            return state.todos;
+        }
+
+        return state.todos.filter((todo) => (
+            activeSession.recommendedTodos.includes(todo.id) ||
+            (Array.isArray(todo.sessions) && todo.sessions.includes(activeSession.id))
+        ));
+    }
+
+    function getActiveSessionTodos() {
+        return getTodayTodos();
+    }
+
+    function getTodoProgress() {
+        const todayTodos = getTodayTodos();
+        const completed = todayTodos.filter((todo) => todo.completed).length;
+        const total = todayTodos.length;
+
+        return {
+            completed,
+            total,
+            ratio: total ? completed / total : 0
+        };
+    }
+
+    function syncCompletedTodos() {
+        state.completedTodos = state.todos
+            .filter((todo) => todo.completed)
+            .map((todo) => todo.id);
+    }
+
+    function syncTodoReviewProgress() {
+        const todoProgress = getTodoProgress();
+        state.metrics.todoReview.current = todoProgress.completed;
+        state.metrics.todoReview.target = Math.max(todoProgress.total, 1);
+    }
+
+    function syncActiveSessionProgress() {
+        syncCompletedTodos();
+        syncTodoReviewProgress();
+
+        if (!state.activeSession) {
+            return;
+        }
+
+        if (state.activeSession.status === "active") {
+            state.activeSession.duration = window.LiveOSSessions.getElapsedSeconds(state.activeSession, new Date());
+        }
+
+        state.activeSession.progress = state.activeSession.progress.map((item) => {
+            const metric = getMetric(item.source);
+
+            return {
+                ...item,
+                current: metric.current,
+                target: metric.target,
+                unit: item.unit || metric.unit
+            };
+        });
+    }
+
+    function startSession(sessionId) {
+        const nextSession = window.LiveOSSessions.createSession(sessionId);
+
+        if (!nextSession) {
+            return;
+        }
+
+        if (state.activeSession && state.activeSession.status === "active") {
+            const historyEntry = window.LiveOSSessions.createHistoryEntry(state.activeSession);
+            state.sessionHistory.unshift({
+                ...historyEntry,
+                review: {
+                    status: "Partial",
+                    note: "Ended by starting another session."
+                },
+                date: window.LiveOSStorage.getTodayKey(new Date(historyEntry.end))
+            });
+        }
+
+        state.activeSession = nextSession;
+        emit();
+    }
+
+    function exitSession(review) {
+        if (!state.activeSession || state.activeSession.status !== "active") {
+            return;
+        }
+
+        const historyEntry = window.LiveOSSessions.createHistoryEntry(state.activeSession);
+        const sessionReview = review || {};
+
+        state.sessionHistory.unshift({
+            ...historyEntry,
+            review: {
+                status: sessionReview.status || "Completed",
+                note: sessionReview.note || ""
+            },
+            date: window.LiveOSStorage.getTodayKey(new Date(historyEntry.end))
+        });
+        state.activeSession = null;
+        emit();
+    }
+
+    function addQuickLog(action, message, payload) {
+        const activeSession = getActiveSession();
+
+        state.quickLogs = [
+            {
+                id: createId(action.kind),
+                type: action.kind,
+                label: message,
+                session: activeSession ? activeSession.name : "Global",
+                sessionId: activeSession ? activeSession.id : null,
+                payload: payload || {},
+                createdAt: new Date().toISOString(),
+                date: window.LiveOSStorage.getTodayKey()
+            },
+            ...state.quickLogs
+        ].slice(0, 30);
+    }
+
+    function incrementMetric(source, amount) {
+        const metric = getMetric(source);
+        const increment = Number.isFinite(amount) ? amount : metric.increment || 1;
+        metric.current = Math.min(metric.current + increment, metric.target);
+    }
+
+    function handleQuickAction(actionId) {
+        const action = getAvailableQuickActions().find((item) => item.id === actionId);
+
+        if (!action) {
+            return "Action unavailable";
+        }
+
+        let message = `${action.label} placeholder saved`;
+        const payload = { placeholder: true };
+
+        if (action.kind === "water") {
+            incrementMetric("water", state.metrics.water.increment);
+            message = `Water +${state.metrics.water.increment} ${state.metrics.water.unit}`;
+            payload.placeholder = false;
+            payload.amount = state.metrics.water.increment;
+        }
+
+        if (action.kind === "focus") {
+            incrementMetric("focusMinutes", state.metrics.focusMinutes.increment);
+            message = `Focus +${state.metrics.focusMinutes.increment} min`;
+            payload.placeholder = false;
+        }
+
+        if (action.kind === "heartRate") {
+            message = "Heart rate placeholder saved";
+        }
+
+        if (action.kind === "caffeine") {
+            incrementMetric("caffeine", state.metrics.caffeine.increment);
+            message = "Caffeine logged";
+            payload.placeholder = false;
+        }
+
+        if (action.kind === "weight") {
+            message = "Weight placeholder saved";
+        }
+
+        if (action.kind === "supplement" || action.kind === "magnesium") {
+            if (action.kind === "magnesium") {
+                incrementMetric("magnesium", 1);
+            }
+
+            message = `${action.label} logged`;
+            payload.placeholder = false;
+        }
+
+        if (action.kind === "mood") {
+            incrementMetric("moodChecks", 1);
+            message = "Mood placeholder saved";
+        }
+
+        if (action.kind === "bloodPressure") {
+            message = "Blood pressure placeholder saved";
+        }
+
+        if (action.kind === "sleepiness") {
+            incrementMetric("sleepiness", 1);
+            message = "Sleepiness placeholder saved";
+        }
+
+        if (action.kind === "brainDump") {
+            incrementMetric("brainDump", 1);
+            message = "Brain dump placeholder saved";
+        }
+
+        if (action.kind === "photo" || action.kind === "memory") {
+            incrementMetric("memories", 1);
+            message = `${action.label} placeholder saved`;
+        }
+
+        if (action.kind === "calendarNote") {
+            incrementMetric("clarity", state.metrics.clarity.increment);
+            message = "Calendar note placeholder saved";
+        }
+
+        addQuickLog(action, message, payload);
+        emit();
+        return message;
+    }
+
+    function addTodo(label) {
+        const trimmedLabel = String(label || "").trim();
+
+        if (!trimmedLabel) {
+            return null;
+        }
+
+        const activeSession = getActiveSession();
+        const todo = {
+            id: createId("todo"),
+            label: trimmedLabel,
+            sessions: activeSession ? [activeSession.id] : [],
+            completed: false,
+            userCreated: true,
+            createdAt: new Date().toISOString(),
+            updatedAt: null
+        };
+
+        state.todos = [todo, ...state.todos];
+        addQuickLog(
+            { id: "todo", label: "Todo", kind: "todo" },
+            `Todo created: ${trimmedLabel}`,
+            { todoId: todo.id, todo: trimmedLabel, placeholder: false }
+        );
+        emit();
+        return todo;
+    }
+
+    function editTodo(todoId, label) {
+        const todo = state.todos.find((item) => item.id === todoId);
+        const trimmedLabel = String(label || "").trim();
+
+        if (!todo || !trimmedLabel) {
+            return false;
+        }
+
+        todo.label = trimmedLabel;
+        todo.updatedAt = new Date().toISOString();
+        emit();
+        return true;
+    }
+
+    function deleteTodo(todoId) {
+        const originalLength = state.todos.length;
+        state.todos = state.todos.filter((todo) => todo.id !== todoId);
+
+        if (state.todos.length === originalLength) {
+            return false;
+        }
+
+        emit();
+        return true;
+    }
+
+    function saveQuickNote(note) {
+        const trimmedNote = String(note || "").trim();
+
+        if (!trimmedNote) {
+            return "Quick note is empty";
+        }
+
+        addQuickLog(
+            { id: "quick-note", label: "Quick Note", kind: "note" },
+            "Quick note saved",
+            { note: trimmedNote, placeholder: false }
+        );
+        emit();
+        return "Quick note saved";
+    }
+
+    function toggleTodo(todoId) {
+        const todo = state.todos.find((item) => item.id === todoId);
+
+        if (!todo) {
+            return;
+        }
+
+        todo.completed = !todo.completed;
+        emit();
+    }
+
+    function getRecentQuickNotes(limit) {
+        return state.quickLogs
+            .filter((log) => log.type === "note" && log.payload && log.payload.note)
+            .slice(0, limit || 3);
+    }
+
+    function getRecentSessions(limit) {
+        return state.sessionHistory.slice(0, limit || 8);
+    }
+
+    function getRecentQuickLogs(limit) {
+        return state.quickLogs.slice(0, limit || 12);
+    }
+
+    function getTodaySummary() {
+        const todayKey = window.LiveOSStorage.getTodayKey();
+        const sessionsCompletedToday = state.sessionHistory
+            .filter((entry) => entry.date === todayKey && entry.review && entry.review.status === "Completed")
+            .length;
+
+        return {
+            water: state.metrics.water.current,
+            waterUnit: state.metrics.water.unit,
+            caffeine: state.metrics.caffeine.current,
+            caffeineUnit: state.metrics.caffeine.unit,
+            completedTodos: state.completedTodos.length,
+            totalTodos: state.todos.length,
+            sessionsCompletedToday
+        };
+    }
+
+    function refreshClock() {
+        state.dailyReport = {
+            ...state.dailyReport,
+            ...getLocalDateTime()
+        };
+        emit();
+    }
+
+    function getExportData() {
+        return {
+            date: window.LiveOSStorage.getTodayKey(),
+            exportedAt: new Date().toISOString(),
+            activeSession: state.activeSession || null,
+            water: state.metrics.water.current,
+            caffeine: state.metrics.caffeine.current,
+            todos: state.todos,
+            quickLogs: state.quickLogs,
+            sessionHistory: state.sessionHistory
+        };
+    }
+
+    function clearAllData() {
+        window.LiveOSStorage.clearAllData();
+    }
+
+    window.state = state;
+    window.LiveOSState = {
+        state,
+        subscribe,
+        startSession,
+        exitSession,
+        handleQuickAction,
+        addTodo,
+        editTodo,
+        deleteTodo,
+        saveQuickNote,
+        toggleTodo,
+        clearAllData,
+        refreshClock,
+        getAvailableQuickActions,
+        getProgressItems,
+        getTodayTodos,
+        getActiveSessionTodos,
+        getTodoProgress,
+        getRecentQuickNotes,
+        getRecentSessions,
+        getRecentQuickLogs,
+        getTodaySummary,
+        getExportData
+    };
+})();

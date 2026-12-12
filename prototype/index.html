@@ -2,54 +2,166 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LiveOS Prototype</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f5f7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LiveOS" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="A state-oriented daily operating interface." />
+  <title>LiveOS Home</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/main.css">
+  <script src="js/session.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/state.js" defer></script>
+  <script src="js/render.js" defer></script>
+  <script src="js/app.js" defer></script>
 </head>
 <body>
-  <div class="container">
-  <h1>LiveOS</h1>
+  <main class="home" aria-label="LiveOS Home" data-home>
+    <section class="card daily-report" data-module="daily-report" data-flow-step="report" aria-labelledby="daily-report-title">
+      <div class="report-identity">
+        <p class="eyebrow" data-product-name></p>
+        <h1 id="daily-report-title" data-report-title></h1>
+        <p class="state-line">
+          Current Session
+          <strong data-active-session-label aria-live="polite"></strong>
+        </p>
+        <p class="session-subtitle" data-session-subtitle aria-live="polite"></p>
+      </div>
 
-  <section>
-    <h2>Daily Report</h2>
-    <p>18:42</p>
-    <p>6月7日 星期日</p>
-    <p>26°C｜濕度 78%｜降雨 40%</p>
-    <p>今年剩 207 天</p>
+      <div class="report-time">
+        <button class="history-launcher" type="button" data-open-history>History</button>
+        <time class="time" data-report-time></time>
+        <time class="date" data-report-date></time>
+      </div>
+
+      <aside class="session-banner" aria-label="Current session" data-session-banner></aside>
+    </section>
+
+    <section class="card quick-log" data-module="quick-log" data-flow-step="capture" aria-labelledby="quick-log-title">
+      <header class="card-header">
+        <p class="eyebrow" data-module-eyebrow="quickLog"></p>
+        <h2 id="quick-log-title" data-module-title="quickLog"></h2>
+      </header>
+
+      <div class="log-grid" aria-label="Quick Log actions" data-quicklog-actions></div>
+      <form class="inline-editor" data-note-form hidden>
+        <label class="sr-only" for="quick-note-input">Quick note</label>
+        <input id="quick-note-input" type="text" maxlength="140" placeholder="Quick note" data-note-input />
+        <button type="submit">Save</button>
+        <button type="button" class="text-button" data-cancel-note>Cancel</button>
+      </form>
+      <div class="recent-notes" aria-label="Recent quick notes" data-recent-notes></div>
+      <p class="log-feedback" role="status" aria-live="polite" data-log-feedback>Ready</p>
+    </section>
+
+    <section class="card stage-bars" data-module="stage-bars" data-flow-step="progress" aria-labelledby="stage-bars-title">
+      <header class="card-header">
+        <p class="eyebrow" data-module-eyebrow="stageBars"></p>
+        <h2 id="stage-bars-title" data-module-title="stageBars"></h2>
+      </header>
+
+      <div class="bar-list" data-session-progress></div>
+    </section>
+
+    <section class="card today" data-module="today" data-flow-step="action" aria-labelledby="today-title">
+      <header class="card-header card-header-with-meta">
+        <div>
+          <p class="eyebrow" data-module-eyebrow="today"></p>
+          <h2 id="today-title" data-module-title="today"></h2>
+        </div>
+        <div class="today-actions">
+          <p class="card-meta" data-todo-progress aria-live="polite"></p>
+          <div class="today-action-buttons">
+            <button class="mini-action" type="button" data-add-todo>Add Todo</button>
+            <button class="mini-action" type="button" data-open-history>History</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="today-summary" aria-label="Today summary" data-today-summary></div>
+      <form class="inline-editor" data-todo-form hidden>
+        <label class="sr-only" for="todo-input">New todo</label>
+        <input id="todo-input" type="text" maxlength="90" placeholder="New todo" data-todo-input />
+        <button type="submit">Save</button>
+        <button type="button" class="text-button" data-cancel-todo>Cancel</button>
+      </form>
+      <ul class="checklist" aria-label="Today list" data-todos></ul>
+    </section>
+
+    <section class="card stage-menu" data-module="stage-menu" data-flow-step="state" aria-labelledby="stage-menu-title">
+      <header class="card-header">
+        <p class="eyebrow" data-module-eyebrow="stageMenu"></p>
+        <h2 id="stage-menu-title" data-module-title="stageMenu"></h2>
+      </header>
+
+      <div class="state-grid" role="radiogroup" aria-label="Session menu" data-session-menu></div>
+    </section>
+  </main>
+
+  <button class="dev-reset" type="button" data-reset-local>Reset Local Data</button>
+
+  <section class="review-panel" role="dialog" aria-modal="true" aria-labelledby="session-review-title" data-review-panel hidden>
+    <form class="review-card" data-review-form>
+      <p class="eyebrow">Session Review</p>
+      <h2 id="session-review-title">How was this session?</h2>
+      <div class="review-options" role="radiogroup" aria-label="Session completion">
+        <label>
+          <input type="radio" name="session-review" value="Completed" checked />
+          <span>Completed</span>
+        </label>
+        <label>
+          <input type="radio" name="session-review" value="Partial" />
+          <span>Partial</span>
+        </label>
+        <label>
+          <input type="radio" name="session-review" value="Skipped" />
+          <span>Skipped</span>
+        </label>
+      </div>
+      <label class="sr-only" for="session-review-note">Session note</label>
+      <textarea id="session-review-note" rows="3" maxlength="180" placeholder="Optional note" data-review-note></textarea>
+      <div class="review-actions">
+        <button type="submit">Save Review</button>
+        <button type="button" class="text-button" data-cancel-review>Cancel</button>
+      </div>
+    </form>
   </section>
 
-  <section>
-    <h2>Quick Log</h2>
-    <button>💧 Water +250ml</button>
-    <button>☕ Caffeine</button>
-    <button>📝 Note</button>
-    <button>✅ Todo</button>
-  </section>
+  <section class="history-drawer-shell" role="dialog" aria-modal="true" aria-labelledby="history-drawer-title" data-history-drawer hidden>
+    <div class="history-drawer-backdrop" data-history-backdrop></div>
+    <aside class="history-drawer" data-history-panel>
+      <header class="history-drawer-header">
+        <div>
+          <p class="eyebrow">Review</p>
+          <h2 id="history-drawer-title">History</h2>
+        </div>
+        <button class="drawer-close" type="button" aria-label="Close history drawer" data-close-history>&times;</button>
+      </header>
 
-  <section>
-    <h2>Stage Bars</h2>
-    <p>Water: 1200 / 2500 ml</p>
-    <p>Steps: 8200 / 12000</p>
-    <p>Focus Time: 4h 30m</p>
-  </section>
+      <div class="drawer-actions">
+        <button type="button" data-export-data>Export JSON</button>
+        <button type="button" class="text-button" data-import-data>Import</button>
+      </div>
+      <p class="drawer-feedback" role="status" aria-live="polite" data-history-feedback></p>
 
-  <section>
-    <h2>Today</h2>
-    <ul>
-      <li>物理 30 分鐘</li>
-      <li>數甲定積分</li>
-      <li>整理 LiveOS</li>
-    </ul>
-  </section>
+      <section class="history-section" aria-labelledby="recent-sessions-title">
+        <h3 id="recent-sessions-title">Recent Sessions</h3>
+        <div class="history-list" data-history-sessions></div>
+      </section>
 
-  <section>
-    <h2>Stage Menu</h2>
-    <button>Study</button>
-    <button>Workout</button>
-    <button>Entertainment</button>
-    <button>Sleep</button>
-    <button>Planning</button>
+      <section class="history-section" aria-labelledby="recent-logs-title">
+        <h3 id="recent-logs-title">Recent Quick Logs</h3>
+        <div class="history-list" data-history-logs></div>
+      </section>
+
+      <section class="history-section" aria-labelledby="recent-drawer-notes-title">
+        <h3 id="recent-drawer-notes-title">Recent Quick Notes</h3>
+        <div class="history-list" data-history-notes></div>
+      </section>
+    </aside>
   </section>
-</div>
 </body>
 </html>

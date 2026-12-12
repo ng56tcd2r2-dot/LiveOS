@@ -1,10 +1,37 @@
 # LiveOS
-A state-oriented operating interface for daily life.  Apps are tools.  States come first.
-LiveOS 是什麼？
-一種新的手機使用方式
-它解決什麼問題？
-讓使用者能有邏輯的實踐自己的生活風格，而不是卡在混亂的程式中
-它跟 iPhone 有什麼不同？
-iphone是讓你使用你的時間，LiveOS是創造出時間的使用方式
-它的核心理念是什麼？
-活出一種生活，而不是一堆事件的集合
+
+LiveOS is a state-oriented operating interface for daily life.
+
+It is not an app launcher. Apps are tools. States come first.
+
+The product helps users enter and maintain a desired life state instead of forcing them to hunt through disconnected applications, reminders, dashboards, and notes.
+
+## Core Flow
+
+```text
+Report -> Capture -> Progress -> State -> Action
+```
+
+## Permanent Home Modules
+
+- Daily Report
+- Quick Log
+- Stage Bars
+- Today
+- Stage Menu
+
+These five modules are the foundation for all future Home design work.
+
+## Repository Map
+
+- `PROJECT_CONTEXT.md` is the source of truth for future ChatGPT and Codex sessions.
+- `DECISIONS.md` records permanent product decisions using ADR style.
+- `docs/` contains product, IA, flow, design, component, and state-engine documentation.
+- `tasks/` contains implementation-ready task briefs.
+- `prototype/` contains the current HTML/CSS prototype and should remain lightweight until a migration is justified.
+- `src/` is reserved for future production source.
+- `design/` is reserved for design references and exports.
+
+## Current Status
+
+The repository is in the Home MVP architecture phase. Do not implement AI features yet.
