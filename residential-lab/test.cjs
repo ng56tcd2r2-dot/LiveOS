@@ -1,0 +1,25 @@
+const fs=require("node:fs"),path=require("node:path");const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");new Function(html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1])();
+const L=globalThis.Lab,a=(m,w=false,b=false)=>L.advance(L.init(w,b),m),D=L.dispatch,A=L.advance;let n=0;
+function check(name,condition){if(!condition)throw Error(name);n++;console.log("PASS "+name);}
+check("deterministic day",JSON.stringify(a(1439))===JSON.stringify(a(1439)));
+check("alarm no outputs",a(390).alarm&&a(390).actions===0);
+check("silence separate from wake",!D(a(390),{type:"silence"}).alarm&&D(a(390),{type:"silence"}).actions===0);
+check("confirmed morning",a(392).curtain===80&&a(392).rooms.bedroom.light===60);
+check("bathroom occupied",a(409).rooms.bathroom.light===75);
+check("bathroom exit delay",a(411).rooms.bathroom.light===75&&a(412).rooms.bathroom.light===0);
+check("bedroom humidity",a(430).rooms.bedroom.dry);
+check("weekday cleaning",a(480).robot==="cleaning"&&a(480).away);
+check("weekend remains home",a(480,true).robot==="idle"&&!a(480,true).away);
+check("second resident prevents away",a(480,false,true).robot==="idle"&&!a(480,false,true).away);
+check("cleaning completes",a(600).robot==="docked");
+check("studio study",a(1141).rooms.studio.light===85);
+check("sleep does not stop movie",a(1381,false,true).tv&&a(1381,false,true).rooms.living.light>0);
+check("night bathroom low light",a(1420).rooms.bathroom.light===10);
+check("manual hold",A(D(a(410),{type:"manual",room:"bathroom",value:40}),415).rooms.bathroom.light===40);
+check("unknown sensor retains light",A(D(a(410),{type:"sensor",room:"bathroom"}),420).rooms.bathroom.light===75);
+check("offline blocks outputs",A(D(a(390),{type:"network"}),425).actions===0);
+check("physical manual offline",D(D(a(390),{type:"network"}),{type:"manual",room:"bedroom",value:20}).rooms.bedroom.light===20);
+check("pause blocks outputs",A(D(a(390),{type:"pause"}),425).actions===0);
+let off=A(D(a(390),{type:"network"}),425);check("reconnect no replay",A(D(off,{type:"network"}),426).actions===off.actions);
+let bad=false;try{D(L.init(),{type:"manual",room:"living",value:999})}catch{bad=true}check("invalid value rejected",bad);
+console.log(n+" checks passed");
