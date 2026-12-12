@@ -195,3 +195,9 @@ The drawer needed a discoverable entry point, and the Home surface should feel a
 - Midnight rollover resets daily metrics and todo completion but preserves ongoing sessions and virtual environment. Importing an older backup still does not restart a past session. Quick-log history survives both. No scene execution on reload/import.
 - Ordinary data writes now restore the last committed state on storage failure. Corrupt/unrecognized local snapshots are not automatically overwritten. An explicit valid restore or confirmed reset is required.
 - Clock-only refresh no longer rewrites storage or rebuilds the whole interface. Service worker offline fallback applies to navigation only. No paid services.
+
+## Browser acceptance preparation
+
+- Use a stable hidden backup file input for repeated imports and reliable browser file selection.
+- Update elapsed time without replacing the focused Exit Session button every second.
+- Add a dependency-free Chromium DevTools acceptance suite for desktop/mobile, state selection, controls, persistence, actual JSON download/restore, invalid backup and offline launch. Execution results must be reported separately.

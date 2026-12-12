@@ -19,6 +19,7 @@
     const closeHistoryButton = document.querySelector("[data-close-history]");
     const exportDataButton = document.querySelector("[data-export-data]");
     const importDataButton = document.querySelector("[data-import-data]");
+    const importFile = document.querySelector("[data-import-file]");
     const historyFeedback = document.querySelector("[data-history-feedback]");
     const focusableSelector = "button, [href], input, textarea, select, [tabindex]:not([tabindex='-1'])";
     let historyPreviousFocus = null;
@@ -362,30 +363,31 @@
     });
 
     importDataButton.addEventListener("click", () => {
-        const picker = document.createElement("input");
-        picker.type = "file";
-        picker.accept = ".json,application/json";
-        picker.addEventListener("change", async () => {
-            const file = picker.files[0];
-            if (!file) return;
-            try {
-                if (file.size > 10 * 1024 * 1024) throw new Error("Backup exceeds the 10 MiB limit.");
-                const raw = JSON.parse(await file.text());
-                const { older } = window.LiveOSStorage.validateBackup(raw);
-                const message = older
-                    ? "Replace current local data? This older backup restores todos, quick logs, session history and the simulated environment; its active session, daily metrics and todo completion will reset."
-                    : "Replace current local data with this backup? Export your current data first if you need to keep it.";
-                if (!window.confirm(message)) {
-                    historyFeedback.textContent = "Import cancelled; existing data unchanged.";
-                    return;
-                }
-                window.LiveOSStorage.restoreBackup(raw);
-                window.location.reload();
-            } catch (error) {
-                historyFeedback.textContent = "Import failed: " + error.message;
+        importFile.value = "";
+        importFile.click();
+    });
+
+    importFile.addEventListener("change", async () => {
+        const file = importFile.files[0];
+        if (!file) return;
+        try {
+            if (file.size > 10 * 1024 * 1024) throw new Error("Backup exceeds the 10 MiB limit.");
+            const raw = JSON.parse(await file.text());
+            const { older } = window.LiveOSStorage.validateBackup(raw);
+            const message = older
+                ? "Replace current local data? This older backup restores todos, quick logs, session history and the simulated environment; its active session, daily metrics and todo completion will reset."
+                : "Replace current local data with this backup? Export your current data first if you need to keep it.";
+            if (!window.confirm(message)) {
+                historyFeedback.textContent = "Import cancelled; existing data unchanged.";
+                return;
             }
-        }, { once: true });
-        picker.click();
+            window.LiveOSStorage.restoreBackup(raw);
+            window.location.reload();
+        } catch (error) {
+            historyFeedback.textContent = "Import failed: " + error.message;
+        } finally {
+            importFile.value = "";
+        }
     });
 
     elements.sessionMenu.addEventListener("click", (event) => {
@@ -577,7 +579,7 @@
             window.state.activeSession.duration = window.LiveOSSessions.getElapsedSeconds(window.state.activeSession, new Date());
         }
 
-        window.LiveOSRender.renderSessionBanner(window.state);
+        window.LiveOSRender.renderElapsed(window.state);
     }, 1000);
 
     window.addEventListener("pageshow", scheduleClock);

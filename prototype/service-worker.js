@@ -1,4 +1,4 @@
-const CACHE_VERSION = "liveos-pwa-v7";
+const CACHE_VERSION = "liveos-pwa-v8";
 const APP_SHELL = [
     "./",
     "./index.html",

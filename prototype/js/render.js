@@ -152,7 +152,7 @@
         <dl class="session-stats" aria-label="Session status">
             <div>
                 <dt>Elapsed</dt>
-                <dd>${escapeHTML(window.LiveOSSessions.formatDuration(elapsedSeconds))}</dd>
+                <dd data-session-elapsed>${escapeHTML(window.LiveOSSessions.formatDuration(elapsedSeconds))}</dd>
             </div>
             <div>
                 <dt>Progress</dt>
@@ -160,6 +160,11 @@
             </div>
         </dl>
         <button class="exit-session" type="button" data-exit-session>Exit Session</button>`;
+    }
+
+    function renderElapsed(currentState) {
+        const node = elements.sessionBanner.querySelector("[data-session-elapsed]");
+        if (node && currentState.activeSession) node.textContent = window.LiveOSSessions.formatDuration(window.LiveOSSessions.getElapsedSeconds(currentState.activeSession,new Date()));
     }
 
     function renderQuickActions(currentState) {
@@ -376,6 +381,7 @@
         elements,
         render,
         renderSessionBanner,
+        renderElapsed,
         renderClock,
         renderHistoryDrawer,
         showFeedback
