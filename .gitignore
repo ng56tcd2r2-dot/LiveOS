@@ -60,3 +60,13 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Local secrets and private exports
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+liveos-export*.json
+*.local.json
+*.log

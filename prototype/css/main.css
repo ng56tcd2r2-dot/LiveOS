@@ -1,0 +1,101 @@
+@import url("./layout.css");
+@import url("./components.css");
+
+* {
+    box-sizing: border-box;
+    margin: var(--space-none);
+    padding: var(--space-none);
+}
+
+:root {
+    --color-page: #f5f5f7;
+    --color-surface: #ffffff;
+    --color-surface-soft: #f6f6f8;
+    --color-surface-strong: #efeff2;
+    --color-text: #1d1d1f;
+    --color-muted: #6e6e73;
+    --color-selected: var(--color-text);
+    --color-selected-text: #ffffff;
+    --color-focus-ring: rgba(0, 122, 255, 0.3);
+
+    --shadow-card: 0 22px 55px rgba(0, 0, 0, 0.08);
+    --shadow-control: 0 12px 25px rgba(0, 0, 0, 0.06);
+    --shadow-control-strong: 0 18px 36px rgba(0, 0, 0, 0.18);
+
+    --radius-pill: 999px;
+    --radius-card: 24px;
+    --radius-control: 18px;
+
+    --space-none: 0;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 10px;
+    --space-4: 12px;
+    --space-5: 14px;
+    --space-6: 16px;
+    --space-7: 18px;
+    --space-8: 20px;
+    --space-9: 28px;
+    --space-page: clamp(18px, 2.2vw, 32px);
+    --space-card: clamp(18px, 2vw, 28px);
+    --space-grid: clamp(14px, 1.5vw, 20px);
+
+    --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    --font-size-eyebrow: 12px;
+    --font-size-small: 14px;
+    --font-size-body: 17px;
+    --font-size-title: clamp(28px, 2.4vw, 38px);
+    --font-size-display: clamp(42px, 5.4vw, 76px);
+    --font-size-clock: clamp(58px, 8.2vw, 110px);
+    --line-tight: 1;
+    --line-title: 0.92;
+    --letter-normal: 0;
+    --letter-eyebrow: 0.08em;
+
+    --home-max-width: 1440px;
+    --transition-fast: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --transition-medium: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --transition-progress: 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+}
+
+body {
+    overflow: hidden;
+    background: var(--color-page);
+    color: var(--color-text);
+    font-family: var(--font-family-base);
+    letter-spacing: var(--letter-normal);
+}
+
+button,
+input,
+textarea {
+    font: inherit;
+}
+
+button {
+    border: var(--space-none);
+    cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+    outline: var(--space-1) solid var(--color-focus-ring);
+    outline-offset: var(--space-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        scroll-behavior: auto !important;
+        transition-duration: 1ms !important;
+    }
+}

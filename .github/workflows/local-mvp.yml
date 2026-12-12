@@ -1,0 +1,27 @@
+name: Local MVP acceptance
+on:
+  push:
+    branches: [chatgpt/local-control-mvp]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and local data tests
+        run: |
+          for file in prototype/js/*.js prototype/tests/*.cjs prototype/service-worker.js; do node --check "$file"; done
+          node prototype/tests/backup.test.cjs
+          node prototype/tests/control.test.cjs
+          node prototype/tests/daily.test.cjs
+      - name: Chromium browser acceptance
+        run: node prototype/tests/browser.test.cjs
+# Public standard runner only. No larger runners, paid APIs, artifacts, or caches.
