@@ -254,8 +254,8 @@
             return;
         }
 
+        if (!window.LiveOSState.startSession(sessionId)) { showFeedback("State change failed; existing data retained"); return; }
         animateSessionTransition();
-        window.LiveOSState.startSession(sessionId);
         focusSessionButton(sessionId);
     }
 
@@ -472,10 +472,10 @@
         const status = selectedReview ? selectedReview.value : "Completed";
 
         animateSessionTransition();
-        window.LiveOSState.exitSession({
+        if (!window.LiveOSState.exitSession({
             status,
             note: reviewNote.value.trim()
-        });
+        })) { showFeedback("Session save failed; please try again"); return; }
         closeReviewPanel();
         showFeedback(`Session saved as ${status}`);
     });
@@ -509,11 +509,66 @@
     });
 
     resetLocalData.addEventListener("click", () => {
+        if (!window.confirm("Delete all LiveOS local data? Export a backup first if needed.")) return;
         window.LiveOSState.clearAllData();
         window.location.reload();
     });
 
+    const environment = document.querySelector("[data-environment]");
+    const environmentLauncher = document.querySelector("[data-open-environment]");
+    const controlInputs = [...environment.querySelectorAll("[data-device]")];
+    const environmentFeedback = environment.querySelector("[data-environment-feedback]");
+    const labelFor = id => id === null ? "Idle" : (window.LiveOSSessions.builtIns.find(s=>s.id===id)?.name || id);
+    function renderList(selector, values) {
+        const list = environment.querySelector(selector);
+        const items = (values.length ? values : ["No history yet."]).map(value => {
+            const li = document.createElement("li");
+            li.textContent = value;
+            return li;
+        });
+        list.replaceChildren(...items);
+    }
+    function renderEnvironment(current) {
+        const c = current.control;
+        const reapply = environment.querySelector("[data-reapply-scene]");
+        const exit = environment.querySelector("[data-leave-life-state]");
+        environment.querySelector("[data-environment-state]").textContent = c ? "Life state: " + labelFor(c.activeId) : "Stored environment data is invalid. Export for recovery or restore a valid backup.";
+        environmentLauncher.textContent = c ? "Environment · " + labelFor(c.activeId) : "Environment · Unavailable";
+        for (const input of controlInputs) {
+            input.disabled = !c;
+            if (!c) continue;
+            const v = c.devices[input.dataset.device];
+            if (input.type === "checkbox") input.checked = v;
+            else if (document.activeElement !== input || !environment.open) input.value = v;
+        }
+        reapply.disabled = !c || c.activeId === null;
+        exit.disabled = !c || c.activeId === null || !!current.activeSession;
+        if (!c) { renderList("[data-control-transitions]",[]); renderList("[data-control-actions]",[]); return; }
+        environment.querySelector("[data-light-output]").textContent = c.devices.light + "%";
+        environment.querySelector("[data-temperature-output]").textContent = c.devices.temperature + " °C";
+        renderList("[data-control-transitions]",c.transitions.slice(0,8).map(t=>labelFor(t.from)+" → "+labelFor(t.to)+" · "+new Date(t.at).toLocaleString()));
+        renderList("[data-control-actions]",c.actions.slice(0,8).map(a=>a.device+": "+a.from+" → "+a.to+" ("+a.source+")"));
+    }
+    function environmentAction(fn) {
+        try { environmentFeedback.textContent = fn() ? "Saved locally (simulation only)." : "Not saved; previous state retained."; }
+        catch (error) { environmentFeedback.textContent = "Not saved: " + error.message; }
+        // Reset a focused slider after failed persistence as well.
+        for (const input of controlInputs) {
+            const c = window.state.control;
+            if (c && input.type === "range") input.value = c.devices[input.dataset.device];
+        }
+        renderEnvironment(window.state);
+    }
+    environmentLauncher.addEventListener("click",()=>{ environmentFeedback.textContent=""; renderEnvironment(window.state); environment.showModal(); });
+    environment.querySelector("[data-close-environment]").addEventListener("click",()=>environment.close());
+    environment.addEventListener("close",()=>environmentLauncher.focus());
+    for (const input of controlInputs) {
+        input.addEventListener("change",()=>environmentAction(()=>window.LiveOSState.setVirtualDevice(input.dataset.device,input.type==="checkbox"?input.checked:Number(input.value))));
+    }
+    environment.querySelector("[data-reapply-scene]").addEventListener("click",()=>environmentAction(()=>window.LiveOSState.reapplyScene()));
+    environment.querySelector("[data-leave-life-state]").addEventListener("click",()=>environmentAction(()=>window.LiveOSState.leaveLifeState()));
     window.LiveOSState.subscribe(window.LiveOSRender.render);
+    window.LiveOSState.subscribe(renderEnvironment);
     scheduleClock();
 
     elapsedTimer = window.setInterval(() => {

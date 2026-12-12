@@ -11,7 +11,7 @@ const window = { localStorage: {
     removeItem: key => data.delete(key)
 }};
 const context = vm.createContext({ window, console });
-for (const file of ["session.js", "storage.js", "state.js"]) {
+for (const file of ["session.js", "control.js", "storage.js", "state.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
 }
 const storage = window.LiveOSStorage, state = window.LiveOSState;
@@ -37,7 +37,7 @@ check("same-day restore retains active session, todo, notes and history", () => 
     assert(saved.quickLogs.some(l=>l.payload.note==="synthetic test note"));
     assert.equal(saved.sessionHistory[0].review.status,"Completed");
 });
-check("legacy format", () => {const old=clone(backup);delete old.version;delete old.focusMinutes;delete old.noInstagramMinutes;storage.restoreBackup(old);assert.equal(JSON.parse(data.get(key)).focusMinutes,0);});
+check("legacy format", () => {const old=clone(backup);delete old.version;delete old.focusMinutes;delete old.noInstagramMinutes;delete old.control;storage.restoreBackup(old);assert.equal(JSON.parse(data.get(key)).focusMinutes,0);});
 for (const [name, mutate] of [
     ["unsupported version",b=>b.version=99],["bad metric",b=>b.water=-1],["unknown session",b=>b.activeSession.id="invalid"],["malformed log",b=>b.quickLogs=[null]],["duplicate todo",b=>b.todos.push(b.todos[0])],["future date",b=>b.date="2999-01-01"],["unknown payload",b=>b.quickLogs[0].payload.futureField=true]
 ]) check(name+" preserves storage",()=>{const bad=clone(backup);mutate(bad);const before=data.get(key);assert.throws(()=>storage.restoreBackup(bad));assert.equal(data.get(key),before);});

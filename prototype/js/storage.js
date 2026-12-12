@@ -37,6 +37,7 @@
             version: 1,
             lastUpdatedDate: getTodayKey(),
             activeSession: state.activeSession || null,
+            control: state.control || state.controlBackup,
             water: state.metrics.water.current,
             caffeine: state.metrics.caffeine.current,
             todos: state.todos,
@@ -183,9 +184,11 @@
                 duration: number(a.duration, "active session duration")
             };
         }
+        const control = raw.control === undefined ? window.LiveOSControl.initial(activeSession ? activeSession.id : null) : window.LiveOSControl.hydrate(raw.control);
+        if (activeSession && control.activeId !== activeSession.id) fail("active session and life state disagree");
         const older = backupDate !== getTodayKey();
         const snapshot = {
-            version: 1, lastUpdatedDate: backupDate, activeSession,
+            version: 1, lastUpdatedDate: backupDate, activeSession, control,
             water: number(raw.water, "water"), caffeine: number(raw.caffeine, "caffeine"),
             todos, completedTodos: todos.filter((t) => t.completed).map((t) => t.id),
             quickLogs, sessionHistory,

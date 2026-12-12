@@ -34,6 +34,8 @@
                 stageMenu: { eyebrow: "State", title: "Session Menu" }
             },
             activeSession: null,
+            control: window.LiveOSControl.initial(),
+            controlBackup: null,
             globalProgress: [
                 { id: "water", label: "Water", source: "water", unit: "ml" },
                 { id: "steps", label: "Steps", source: "steps", unit: "" },
@@ -134,6 +136,16 @@
         }
 
         baseState.activeSession = hydrateSession(savedState.activeSession);
+        try {
+            baseState.control = savedState.control === undefined
+                ? window.LiveOSControl.initial(baseState.activeSession ? baseState.activeSession.id : null)
+                : window.LiveOSControl.hydrate(savedState.control);
+            if (baseState.activeSession && baseState.control.activeId !== baseState.activeSession.id) throw Error("State mismatch");
+        } catch (error) {
+            // Preserve invalid stored control data for recovery; disable actions instead of silently resetting it.
+            baseState.control = null;
+            baseState.controlBackup = savedState.control;
+        }
         baseState.metrics.water.current = Number.isFinite(savedState.water) ? savedState.water : baseState.metrics.water.current;
         baseState.metrics.caffeine.current = Number.isFinite(savedState.caffeine) ? savedState.caffeine : baseState.metrics.caffeine.current;
         baseState.metrics.noInstagramMinutes.current = Number.isFinite(savedState.noInstagramMinutes)
@@ -279,47 +291,61 @@
         });
     }
 
+    // Persist the session and environment transaction together before publishing to the UI.
+    function commitControl(patch) {
+        const candidate = {...state, ...patch, lastUpdatedDate: window.LiveOSStorage.getTodayKey()};
+        if (!window.LiveOSStorage.saveState(candidate)) return false;
+        Object.assign(state, candidate);
+        syncActiveSessionProgress();
+        subscribers.forEach(subscriber => subscriber(state));
+        return true;
+    }
+
     function startSession(sessionId) {
-        const nextSession = window.LiveOSSessions.createSession(sessionId);
-
-        if (!nextSession) {
-            return;
-        }
-
+        if (!state.control) return false;
+        if (state.activeSession && state.activeSession.id === sessionId && state.activeSession.status === "active") return true;
+        const at = new Date().toISOString();
+        const nextSession = window.LiveOSSessions.createSession(sessionId, at);
+        if (!nextSession) return false;
+        const history = [...state.sessionHistory];
         if (state.activeSession && state.activeSession.status === "active") {
-            const historyEntry = window.LiveOSSessions.createHistoryEntry(state.activeSession);
-            state.sessionHistory.unshift({
-                ...historyEntry,
-                review: {
-                    status: "Partial",
-                    note: "Ended by starting another session."
-                },
-                date: window.LiveOSStorage.getTodayKey(new Date(historyEntry.end))
-            });
+            const entry = window.LiveOSSessions.createHistoryEntry(state.activeSession, at);
+            history.unshift({...entry,review:{status:"Partial",note:"Ended by starting another session."},date:window.LiveOSStorage.getTodayKey(new Date(at))});
         }
-
-        state.activeSession = nextSession;
-        emit();
+        return commitControl({
+            activeSession:nextSession,
+            sessionHistory:history,
+            control:window.LiveOSControl.transition(state.control,sessionId,at)
+        });
     }
 
     function exitSession(review) {
-        if (!state.activeSession || state.activeSession.status !== "active") {
-            return;
-        }
-
-        const historyEntry = window.LiveOSSessions.createHistoryEntry(state.activeSession);
+        if (!state.activeSession || state.activeSession.status !== "active" || !state.control) return false;
+        const at = new Date().toISOString();
+        const entry = window.LiveOSSessions.createHistoryEntry(state.activeSession,at);
         const sessionReview = review || {};
-
-        state.sessionHistory.unshift({
-            ...historyEntry,
-            review: {
-                status: sessionReview.status || "Completed",
-                note: sessionReview.note || ""
-            },
-            date: window.LiveOSStorage.getTodayKey(new Date(historyEntry.end))
+        const status = sessionReview.status || "Completed";
+        if (!["Completed","Partial","Skipped"].includes(status)) return false;
+        return commitControl({
+            activeSession:null,
+            sessionHistory:[{...entry,review:{status,note:sessionReview.note || ""},date:window.LiveOSStorage.getTodayKey(new Date(at))},...state.sessionHistory],
+            control:window.LiveOSControl.transition(state.control,null,at)
         });
-        state.activeSession = null;
-        emit();
+    }
+
+    function setVirtualDevice(device,value) {
+        if (!state.control) return false;
+        return commitControl({control:window.LiveOSControl.manual(state.control,device,value)});
+    }
+
+    function reapplyScene() {
+        if (!state.control || state.control.activeId === null) return false;
+        return commitControl({control:window.LiveOSControl.applyScene(state.control,state.control.activeId)});
+    }
+
+    function leaveLifeState() {
+        if (!state.control || state.activeSession) return false;
+        return commitControl({control:window.LiveOSControl.transition(state.control,null)});
     }
 
     function addQuickLog(action, message, payload) {
@@ -552,6 +578,7 @@
             date: window.LiveOSStorage.getTodayKey(),
             exportedAt: new Date().toISOString(),
             activeSession: state.activeSession || null,
+            control: state.control || state.controlBackup,
             water: state.metrics.water.current,
             caffeine: state.metrics.caffeine.current,
             noInstagramMinutes: state.metrics.noInstagramMinutes.current,
@@ -572,6 +599,9 @@
         subscribe,
         startSession,
         exitSession,
+        setVirtualDevice,
+        reapplyScene,
+        leaveLifeState,
         handleQuickAction,
         addTodo,
         editTodo,

@@ -180,3 +180,10 @@ The drawer needed a discoverable entry point, and the Home surface should feel a
 - Older backups explicitly reset daily metrics, active sessions, quick logs and todo completion while restoring todos and session history. Future dates and invalid backups are rejected before storage changes.
 - Fix daily reset so saved todo completion flags are also cleared.
 - No external services or dependencies. Browser acceptance remains required.
+
+## Sprint 8–10: Local state and environment MVP
+
+- Add a pure state-transition and simulated action engine using existing session IDs. Session selection starts a session and applies a local scene in one saved transaction. Repeated selection does not create another transition/session. Exit leaves simulated devices unchanged. Life state and session history are separate; the existing daily reset clears the session but retains the life state and simulated environment.
+- Add Environment dialog with simulated lighting, climate, temperature and audio, manual overrides, scene reapply, separate transition/action history (latest 100 each), and explicit simulation labeling. No device commands, API, paid services or network calls added. The controls are illustrative presets, not recommendations for real appliances.
+- Save before publishing state changes. Reject invalid control backups and preserve corrupt saved control data for recovery. Legacy backups establish a baseline without replaying actions. Import and reload do not execute actions.
+- Scope service worker cleanup to LiveOS caches. Require browser verification before release. Real device integration and hardware remain out of scope.

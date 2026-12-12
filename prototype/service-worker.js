@@ -1,4 +1,4 @@
-const CACHE_VERSION = "liveos-pwa-v5";
+const CACHE_VERSION = "liveos-pwa-v6";
 const APP_SHELL = [
     "./",
     "./index.html",
@@ -7,6 +7,7 @@ const APP_SHELL = [
     "./css/layout.css",
     "./css/components.css",
     "./js/session.js",
+    "./js/control.js",
     "./js/storage.js",
     "./js/state.js",
     "./js/render.js",
@@ -28,7 +29,7 @@ self.addEventListener("activate", (event) => {
         caches.keys()
             .then((cacheNames) => Promise.all(
                 cacheNames
-                    .filter((cacheName) => cacheName !== CACHE_VERSION)
+                    .filter((cacheName) => cacheName.startsWith("liveos-pwa-") && cacheName !== CACHE_VERSION)
                     .map((cacheName) => caches.delete(cacheName))
             ))
             .then(() => self.clients.claim())
@@ -36,7 +37,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-    if (event.request.method !== "GET") {
+    if (event.request.method !== "GET" || !event.request.url.startsWith(self.registration.scope)) {
         return;
     }
 

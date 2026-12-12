@@ -1086,3 +1086,18 @@ h3 {
         grid-column: auto;
     }
 }
+
+/* Local environment simulator: separate dialog preserves the five-card Home layout. */
+.environment-launch { margin-top: 6px; align-self: flex-start; }
+.environment-dialog { position: fixed; inset: 0; margin: auto; width: min(92vw, 540px); max-height: 88dvh; overflow: auto; padding: 24px; border: 0; border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-card); }
+.environment-dialog::backdrop { background: rgba(0,0,0,.38); }
+.environment-dialog h3 { margin-top: 18px; font-size: 15px; }
+.environment-dialog ul { padding: 8px 0 0 18px; color: var(--color-muted); font-size: 13px; }
+.environment-dialog li { margin-bottom: 5px; }
+.environment-state { margin: 12px 0; font-weight: 600; }
+.environment-controls { display: grid; gap: 12px; }
+.environment-controls label { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px; background: var(--color-surface-soft); border-radius: 12px; flex-wrap: wrap; }
+.environment-controls input[type=range] { flex: 1; min-width: 110px; accent-color: var(--color-text); }
+.environment-controls input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--color-text); }
+.environment-controls button:disabled { opacity: .4; cursor: default; }
+[data-environment-feedback] { color: var(--color-muted); margin-top: 12px; font-size: 13px; }
