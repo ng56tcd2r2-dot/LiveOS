@@ -14,7 +14,10 @@ try{
  click("silence");check($("bedStatus").textContent!=="鬧鐘響起","silence");
  click("nextStep");check($("r-bedroom").classList.contains("lit"),"morning");
  go(396);check($("r-bathroom").textContent.includes("75%"),"bathroom light");
+ check($("r-hall").textContent.includes("35%")&&$("r-living").textContent.includes("50%"),"common lights prepared");
+ go(409);check($("r-bedroom").textContent.includes("60%")&&$("r-bedroom").textContent.includes("晨間保留")&&$("r-bedroom").textContent.includes("除濕 關"),"bedroom reserved");
  go(412);check($("r-bathroom").textContent.includes("0%"),"bathroom exit");
+ go(430);check($("r-bedroom").textContent.includes("燈 0%")&&$("r-bedroom").textContent.includes("除濕 開")&&!$("r-bedroom").textContent.includes("晨間保留"),"dressing completed");
  go(480);check($("homeStatus").textContent.includes("cleaning"),"weekday clean");
  $("weekend").checked=true;$("weekend").dispatchEvent(new Event("change"));go(480);
  check($("homeStatus").textContent.includes("TV ON")&&!$("homeStatus").textContent.includes("cleaning"),"weekend");
@@ -30,6 +33,6 @@ try{
  <\/script></body>`);
  const file=path.join(folder,"fixture.html");fs.writeFileSync(file,fixture);
  const r=spawnSync(chrome,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--user-data-dir="+path.join(folder,"profile"),"--dump-dom","file://"+file],{encoding:"utf8",timeout:45000,maxBuffer:4*1024*1024});
- if(r.error||r.status!==0||!r.stdout.includes('data-browser-result="PASS-13"'))throw Error(String(r.error||r.stdout.match(/data-browser-result="[^"]+"/)?.[0]||r.stderr||"No result"));
- console.log("PASS 13 real browser interaction checks");
+ if(r.error||r.status!==0||!r.stdout.includes('data-browser-result="PASS-16"'))throw Error(String(r.error||r.stdout.match(/data-browser-result="[^"]+"/)?.[0]||r.stderr||"No result"));
+ console.log("PASS 16 real browser interaction checks");
 }finally{fs.rmSync(folder,{recursive:true,force:true});}
